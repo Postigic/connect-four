@@ -1,32 +1,29 @@
-// ✏️ EDIT THIS FILE — register your new routes here.
-// Look for the comment "Add your routes here" below.
-
-import express from 'express';
-import { exampleRouter } from './src/routes/exampleRoute.js';
+import express from "express";
+import botRoutes from "./src/routes/botRoutes.js";
+import userRoutes from "./src/routes/userRoutes.js";
+import gameRoutes from "./src/routes/gameRoutes.js";
 
 const app = express();
+const PORT = 3000;
 
-// Middleware
 app.use(express.json());
 
-// Routes
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-app.use('/api/tasks', exampleRouter);
+app.use(botRoutes);
+app.use(userRoutes);
+app.use(gameRoutes);
 
-// Add your routes here, like this:
-// app.use('/api/your-resource', yourRoutes);
-
-// Only listen when run directly (not imported for testing)
-const PORT = 3000;
 const server = app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+    console.log(`Server running at http://localhost:${PORT}`);
 });
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`Port ${PORT} is already in use. Stop the other process, or change the PORT value in index.js.`);
-    process.exit(1);
-  }
-  throw err;
+
+server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+        console.error(
+            `Port ${PORT} is already in use. Stop the other process, or change the PORT value in index.js.`,
+        );
+        process.exit(1);
+    }
+    throw err;
 });
 
 export default app;
