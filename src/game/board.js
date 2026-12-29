@@ -1,5 +1,5 @@
 export const COLS = 7;
-const ROWS = 6;
+export const ROWS = 6;
 
 const DIRECTIONS = [
     [0, 1],
@@ -72,8 +72,8 @@ export function replayBoard(moves, userMovesFirst) {
     for (const move of moves) {
         dropPiece(
             board,
-            move.col,
-            (moveNumber % 2 === 0) === userMovesFirst ? 1 : 2,
+            move.column,
+            (move.moveNumber % 2 === 0) === userMovesFirst ? 1 : 2,
         );
     }
 

@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { db } from "./db/connection.js";
 import { bots } from "./db/schema.js";
 
 export function parseUsername(username) {
