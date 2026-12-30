@@ -20,6 +20,7 @@ export function isColumnFull(board, col) {
     return board[col] !== 0;
 }
 
+// mutates board
 export function dropPiece(board, col, player) {
     for (let row = ROWS - 1; row > -1; row--) {
         const idx = row * COLS + col;

@@ -1,10 +1,50 @@
-import { eq, and, desc } from "drizzle-orm";
+import { sql, eq, and } from "drizzle-orm";
 import { db } from "../db/connection.js";
 import { bots, users, games, moves } from "../db/schema.js";
-import { ROWS, COLS, replayBoard } from "../game/board.js";
+import {
+    ROWS,
+    COLS,
+    isColumnFull,
+    dropPiece,
+    checkWin,
+    replayBoard,
+} from "../game/board.js";
 import { chooseColumn } from "../game/bot.js";
 import { calculateEloChange } from "../game/elo.js";
 import { findBot } from "../validation.js";
+
+function buildGameState(game, gameMoves) {
+    return {
+        ...game,
+        moves: gameMoves,
+        board: replayBoard(gameMoves, game.userMovesFirst),
+    };
+}
+
+// mutates gameMoves and board
+async function processMove(tx, game, gameMoves, board, column, isUser) {
+    const [newMove] = await tx
+        .insert(moves)
+        .values({
+            gameId: game.id,
+            moveNumber: gameMoves.length,
+            column,
+        })
+        .returning();
+
+    gameMoves.push(newMove);
+    const idx = dropPiece(board, column, isUser ? 1 : 2);
+
+    if (checkWin(board, idx)) {
+        return isUser ? "won" : "lost";
+    }
+
+    if (gameMoves.length === ROWS * COLS) {
+        return "draw";
+    }
+
+    return "ongoing";
+}
 
 async function endGame(tx, game, status) {
     const [gameUser] = await tx
@@ -70,13 +110,7 @@ export const getGameById = async (req, res) => {
             .where(eq(moves.gameId, game.id))
             .orderBy(moves.moveNumber);
 
-        const gameState = {
-            ...game,
-            moves: gameMoves,
-            board: replayBoard(gameMoves, game.userMovesFirst),
-        };
-
-        res.status(200).json(gameState);
+        res.status(200).json(buildGameState(game, gameMoves));
     } catch (error) {
         console.log(error);
         res.status(500).json({ error: "Internal server error" });
@@ -146,14 +180,140 @@ export const createGame = async (req, res) => {
                     .returning();
             }
 
-            return {
-                ...newGame,
-                moves: botMove,
-                board: replayBoard(botMove, userMovesFirst),
-            };
+            return buildGameState(newGame, botMove);
         });
 
         res.status(201).json(gameState);
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const playMove = async (req, res) => {
+    try {
+        const gameId = req.params.id;
+        const { column } = req.body;
+
+        if (!Number.isInteger(column) || column < 0 || column > COLS - 1) {
+            return res.status(400).json({ error: "Invalid move" });
+        }
+
+        const result = await db.transaction(async (tx) => {
+            const [game] = await tx
+                .select()
+                .from(games)
+                .where(eq(games.id, gameId));
+
+            if (!game) {
+                return { code: 404, body: { error: "Game not found" } };
+            }
+
+            if (game.status !== "ongoing") {
+                return { code: 409, body: { error: "Game not ongoing" } };
+            }
+
+            const gameMoves = await tx
+                .select()
+                .from(moves)
+                .where(eq(moves.gameId, game.id))
+                .orderBy(moves.moveNumber);
+
+            const board = replayBoard(gameMoves, game.userMovesFirst);
+
+            if (isColumnFull(board, column)) {
+                return { code: 409, body: { error: "Column full" } };
+            }
+
+            const statusAfterUser = await processMove(
+                tx,
+                game,
+                gameMoves,
+                board,
+                column,
+                true,
+            );
+
+            if (statusAfterUser !== "ongoing") {
+                const updatedGame = await endGame(tx, game, statusAfterUser);
+                return {
+                    code: 200,
+                    body: buildGameState(updatedGame, gameMoves),
+                };
+            }
+
+            const [bot] = await tx
+                .select()
+                .from(bots)
+                .where(eq(bots.id, game.botId));
+
+            const statusAfterBot = await processMove(
+                tx,
+                game,
+                gameMoves,
+                board,
+                chooseColumn(board, bot.searchDepth),
+                false,
+            );
+
+            if (statusAfterBot !== "ongoing") {
+                const updatedGame = await endGame(tx, game, statusAfterBot);
+                return {
+                    code: 200,
+                    body: buildGameState(updatedGame, gameMoves),
+                };
+            }
+
+            return {
+                code: 200,
+                body: buildGameState(game, gameMoves),
+            };
+        });
+
+        res.status(result.code).json(result.body);
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const resignGame = async (req, res) => {
+    try {
+        const gameId = req.params.id;
+
+        const result = await db.transaction(async (tx) => {
+            const [game] = await tx
+                .select()
+                .from(games)
+                .where(eq(games.id, gameId));
+
+            if (!game) {
+                return { code: 404, body: { error: "Game not found" } };
+            }
+
+            if (game.status !== "ongoing") {
+                return { code: 409, body: { error: "Game not ongoing" } };
+            }
+
+            const updatedGame = await quitGame(tx, game, "lost");
+
+            if (!updatedGame) {
+                return { code: 204 };
+            }
+
+            const gameMoves = await tx
+                .select()
+                .from(moves)
+                .where(eq(moves.gameId, updatedGame.id))
+                .orderBy(moves.moveNumber);
+
+            return {
+                code: 200,
+                body: buildGameState(updatedGame, gameMoves),
+            };
+        });
+
+        res.status(result.code).json(result.body);
     } catch (error) {
         console.log(error);
         res.status(500).json({ error: "Internal server error" });
