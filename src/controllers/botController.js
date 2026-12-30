@@ -7,7 +7,7 @@ export const getAllBots = async (req, res) => {
 
         res.status(200).json(allBots);
     } catch (error) {
-        console.log(error);
+        console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });
     }
 };

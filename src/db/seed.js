@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
-import { bots } from "./schema.js";
+import { bots, users, games, moves } from "./schema.js";
 
 const sampleBots = [
     { name: "Four Dummies", searchDepth: 1, elo: 800 },
@@ -12,9 +12,146 @@ const sampleBots = [
     { name: "Column Four", searchDepth: 8, elo: 1600 },
 ];
 
+const sampleUsers = [
+    {
+        id: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
+        username: "postigic",
+        elo: 1235,
+        discColour: "red",
+        preferredBotId: 4,
+        createdAt: "2026-12-30T02:19:52.124Z",
+    },
+    {
+        id: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
+        username: "lostigic",
+        elo: 1142,
+        discColour: "yellow",
+        preferredBotId: 1,
+        createdAt: "2026-12-30T02:30:32.431Z",
+    },
+];
+
+const sampleGames = [
+    {
+        id: 1,
+        userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
+        botId: 5,
+        userMovesFirst: false,
+        status: "won",
+        eloChange: 29,
+        startedAt: "2026-12-30T02:22:41.605Z",
+        endedAt: "2026-12-30T02:29:32.178Z",
+    },
+    {
+        id: 2,
+        userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
+        botId: 1,
+        userMovesFirst: false,
+        status: "lost",
+        eloChange: -29,
+        startedAt: "2026-12-30T02:30:58.244Z",
+        endedAt: "2026-12-30T02:35:05.981Z",
+    },
+    {
+        id: 3,
+        userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
+        botId: 3,
+        userMovesFirst: true,
+        status: "lost",
+        eloChange: -15,
+        startedAt: "2026-12-30T02:36:21.537Z",
+        endedAt: "2026-12-30T02:37:22.630Z",
+    },
+    {
+        id: 4,
+        userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
+        botId: 3,
+        userMovesFirst: false,
+        status: "abandoned",
+        eloChange: -14,
+        startedAt: "2026-12-30T02:38:10.572Z",
+        endedAt: "2026-12-30T02:38:32.948Z",
+    },
+    {
+        id: 5,
+        userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
+        botId: 4,
+        userMovesFirst: false,
+        status: "ongoing",
+        eloChange: null,
+        startedAt: "2026-12-30T02:38:32.949Z",
+        endedAt: null,
+    },
+    {
+        id: 6,
+        userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
+        botId: 3,
+        userMovesFirst: true,
+        status: "lost",
+        eloChange: -17,
+        startedAt: "2026-12-30T02:41:07.318Z",
+        endedAt: "2026-12-30T02:46:52.904Z",
+    },
+    {
+        id: 7,
+        userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
+        botId: 3,
+        userMovesFirst: false,
+        status: "draw",
+        eloChange: -1,
+        startedAt: "2026-12-30T02:48:15.662Z",
+        endedAt: "2026-12-30T02:59:40.127Z",
+    },
+    {
+        id: 8,
+        userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
+        botId: 4,
+        userMovesFirst: true,
+        status: "won",
+        eloChange: 24,
+        startedAt: "2026-12-30T03:01:33.485Z",
+        endedAt: "2026-12-30T03:08:21.050Z",
+    },
+];
+
+// columns played in each game, in move order, key is game id
+const columnsByGame = {
+    1: [5, 0, 3, 0, 3, 0, 5, 0],
+    2: [
+        1, 0, 6, 1, 4, 0, 2, 5, 4, 1, 6, 5, 1, 1, 2, 1, 5, 5, 6, 5, 0, 5, 4, 0,
+        0, 0, 4,
+    ],
+    3: [0, 0, 0, 4],
+    4: [0, 0, 2, 0, 3],
+    5: [6, 4, 5, 2, 1, 1, 3, 3, 4, 4, 2, 2, 5, 3, 1],
+    6: [4, 5, 3, 2, 0, 4, 3, 4, 2, 4, 4, 2, 4, 3, 2, 2, 2, 3, 5, 5],
+    7: [
+        1, 4, 2, 2, 3, 0, 3, 3, 3, 2, 2, 4, 2, 4, 4, 4, 5, 6, 2, 3, 4, 3, 0, 5,
+        5, 5, 5, 6, 6, 1, 1, 1, 1, 0, 6, 1, 5, 6, 6, 0, 0, 0,
+    ],
+    8: [3, 4, 4, 6, 4, 5, 0, 3, 6, 4, 5, 1, 3, 2, 3, 3, 0, 2, 2, 1, 1],
+};
+
+const sampleMoves = Object.entries(columnsByGame).flatMap(([gameId, columns]) =>
+    columns.map((column, moveNumber) => ({
+        gameId: Number(gameId),
+        moveNumber,
+        column,
+    })),
+);
+
 export const seed = async (db) => {
     await db.insert(bots).values(sampleBots);
     console.log(`Inserted ${sampleBots.length} bots`);
+
+    await db.insert(users).values(sampleUsers);
+    console.log(`Inserted ${sampleUsers.length} users`);
+
+    await db.insert(games).values(sampleGames);
+    console.log(`Inserted ${sampleGames.length} games`);
+
+    await db.insert(moves).values(sampleMoves);
+    console.log(`Inserted ${sampleMoves.length} moves`);
 };
 
 const __filename = fileURLToPath(import.meta.url);

@@ -21,6 +21,16 @@ function buildGameState(game, gameMoves) {
     };
 }
 
+function logGameEnd(game) {
+    console.log(
+        `Game ${game.id} ended: ${game.status} (user: ${game.userId}, elo change: ${game.eloChange})`,
+    );
+}
+
+function logGameDeleted(gameId) {
+    console.log(`Game ${gameId} deleted (never played)`);
+}
+
 // mutates gameMoves and board
 async function processMove(tx, game, gameMoves, board, column, isUser) {
     const [newMove] = await tx
@@ -112,7 +122,7 @@ export const getGameById = async (req, res) => {
 
         res.status(200).json(buildGameState(game, gameMoves));
     } catch (error) {
-        console.log(error);
+        console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -145,47 +155,67 @@ export const createGame = async (req, res) => {
         } else if (user.preferredBotId !== null) {
             bot = await findBot(user.preferredBotId);
         } else {
-            return res.status(400).json({ error: "No bot specified" });
+            return res
+                .status(400)
+                .json({
+                    error: "No bot specified, send a botId or set a preferred bot",
+                });
         }
 
-        const gameState = await db.transaction(async (tx) => {
-            const [ongoingGame] = await tx
-                .select()
-                .from(games)
-                .where(
-                    and(eq(games.userId, userId), eq(games.status, "ongoing")),
-                );
-
-            if (ongoingGame) await quitGame(tx, ongoingGame, "abandoned");
-
-            const userMovesFirst = Math.random() < 0.5;
-            const [newGame] = await tx
-                .insert(games)
-                .values({ userId, botId: bot.id, userMovesFirst })
-                .returning();
-
-            let botMove = [];
-
-            if (!userMovesFirst) {
-                botMove = await tx
-                    .insert(moves)
-                    .values({
-                        gameId: newGame.id,
-                        moveNumber: 0,
-                        column: chooseColumn(
-                            Array(ROWS * COLS).fill(0),
-                            bot.searchDepth,
+        const { gameState, ongoingGame, closedGame } = await db.transaction(
+            async (tx) => {
+                const [ongoingGame] = await tx
+                    .select()
+                    .from(games)
+                    .where(
+                        and(
+                            eq(games.userId, userId),
+                            eq(games.status, "ongoing"),
                         ),
-                    })
-                    .returning();
-            }
+                    );
 
-            return buildGameState(newGame, botMove);
-        });
+                let closedGame;
+
+                if (ongoingGame) {
+                    closedGame = await quitGame(tx, ongoingGame, "abandoned");
+                }
+
+                const userMovesFirst = Math.random() < 0.5;
+                const [newGame] = await tx
+                    .insert(games)
+                    .values({ userId, botId: bot.id, userMovesFirst })
+                    .returning();
+
+                let botMove = [];
+
+                if (!userMovesFirst) {
+                    botMove = await tx
+                        .insert(moves)
+                        .values({
+                            gameId: newGame.id,
+                            moveNumber: 0,
+                            column: chooseColumn(
+                                Array(ROWS * COLS).fill(0),
+                                bot.searchDepth,
+                            ),
+                        })
+                        .returning();
+                }
+
+                return {
+                    gameState: buildGameState(newGame, botMove),
+                    ongoingGame,
+                    closedGame,
+                };
+            },
+        );
+
+        if (closedGame) logGameEnd(closedGame);
+        else if (ongoingGame) logGameDeleted(ongoingGame.id);
 
         res.status(201).json(gameState);
     } catch (error) {
-        console.log(error);
+        console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -196,7 +226,9 @@ export const playMove = async (req, res) => {
         const { column } = req.body;
 
         if (!Number.isInteger(column) || column < 0 || column > COLS - 1) {
-            return res.status(400).json({ error: "Invalid move" });
+            return res.status(400).json({
+                error: `Invalid move, column must be an integer from 0 to ${COLS - 1}`,
+            });
         }
 
         const result = await db.transaction(async (tx) => {
@@ -210,7 +242,7 @@ export const playMove = async (req, res) => {
             }
 
             if (game.status !== "ongoing") {
-                return { code: 409, body: { error: "Game not ongoing" } };
+                return { code: 409, body: { error: "Game is already over" } };
             }
 
             const gameMoves = await tx
@@ -222,7 +254,12 @@ export const playMove = async (req, res) => {
             const board = replayBoard(gameMoves, game.userMovesFirst);
 
             if (isColumnFull(board, column)) {
-                return { code: 409, body: { error: "Column full" } };
+                return {
+                    code: 409,
+                    body: {
+                        error: `Column ${column} is full, enter a different column`,
+                    },
+                };
             }
 
             const statusAfterUser = await processMove(
@@ -270,9 +307,13 @@ export const playMove = async (req, res) => {
             };
         });
 
+        if (result.code === 200 && result.body.status !== "ongoing") {
+            logGameEnd(result.body);
+        }
+
         res.status(result.code).json(result.body);
     } catch (error) {
-        console.log(error);
+        console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -292,7 +333,7 @@ export const resignGame = async (req, res) => {
             }
 
             if (game.status !== "ongoing") {
-                return { code: 409, body: { error: "Game not ongoing" } };
+                return { code: 409, body: { error: "Game is already over" } };
             }
 
             const updatedGame = await quitGame(tx, game, "lost");
@@ -313,9 +354,12 @@ export const resignGame = async (req, res) => {
             };
         });
 
+        if (result.code === 200) logGameEnd(result.body);
+        else if (result.code === 204) logGameDeleted(gameId);
+
         res.status(result.code).json(result.body);
     } catch (error) {
-        console.log(error);
+        console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });
     }
 };

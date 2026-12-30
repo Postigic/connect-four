@@ -2,6 +2,7 @@ import {
     sqliteTable,
     text,
     integer,
+    index,
     uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
@@ -21,6 +22,7 @@ export const users = sqliteTable("users", {
         .primaryKey()
         .$defaultFn(() => crypto.randomUUID()),
     username: text("username").notNull().unique(),
+    password: text("password"), // add .notNull() when adding auth
     elo: integer("elo").notNull().default(STARTING_ELO),
     discColour: text("disc_colour").notNull().default("red"),
     preferredBotId: integer("preferred_bot_id").references(() => bots.id, {
@@ -31,22 +33,28 @@ export const users = sqliteTable("users", {
         .$defaultFn(() => new Date().toISOString()),
 });
 
-export const games = sqliteTable("games", {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: text("user_id")
-        .notNull()
-        .references(() => users.id, { onDelete: "cascade" }),
-    botId: integer("bot_id")
-        .notNull()
-        .references(() => bots.id),
-    userMovesFirst: integer("user_moves_first", { mode: "boolean" }).notNull(),
-    status: text("status").notNull().default("ongoing"),
-    eloChange: integer("elo_change"),
-    startedAt: text("started_at")
-        .notNull()
-        .$defaultFn(() => new Date().toISOString()),
-    endedAt: text("ended_at"),
-});
+export const games = sqliteTable(
+    "games",
+    {
+        id: integer("id").primaryKey({ autoIncrement: true }),
+        userId: text("user_id")
+            .notNull()
+            .references(() => users.id, { onDelete: "cascade" }),
+        botId: integer("bot_id")
+            .notNull()
+            .references(() => bots.id),
+        userMovesFirst: integer("user_moves_first", {
+            mode: "boolean",
+        }).notNull(),
+        status: text("status").notNull().default("ongoing"),
+        eloChange: integer("elo_change"),
+        startedAt: text("started_at")
+            .notNull()
+            .$defaultFn(() => new Date().toISOString()),
+        endedAt: text("ended_at"),
+    },
+    (table) => [index("games_user_id_idx").on(table.userId)],
+);
 
 export const moves = sqliteTable(
     "moves",
