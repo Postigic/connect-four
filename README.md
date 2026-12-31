@@ -18,7 +18,7 @@ That someone was you. Your punishment? A game. Defeat your judges, and you may a
 
 ## Features
 
-- User profile with an Elo rating and an editable username, disc colour and preferred boss
+- User profile with an Elo rating and an editable username, disc colour, and preferred boss
 - Trial creation, with the option to select a boss or default to preferred boss
 - Play Connect 4, with the option to concede
 - Five bosses available, using depth-limited minimax (1 to 8 moves ahead) with alpha-beta pruning and heuristic evaluation
@@ -40,7 +40,7 @@ Requires Node.js 20 or later.
     npm run db
     ```
 
-    This deletes any existing `local.db`, creates the tables and inserts the sample data. Stop the server before running it.
+    This deletes any existing `local.db`, creates the tables, and inserts the sample data. Stop the server before running it.
 
 3. Start the server:
 
@@ -66,11 +66,11 @@ The seed creates the five bosses, two users, and eight trials, covering every tr
 | POST | `/api/users` | Create a user |
 | GET | `/api/users/:id` | Get a user's profile |
 | PATCH | `/api/users/:id` | Update username, disc colour or preferred boss |
-| DELETE | `/api/users/:id` | Delete a user, their trials and moves |
+| DELETE | `/api/users/:id` | Delete a user, their trials, and their moves |
 | GET | `/api/users/:id/trials` | Get trial history (`?status=`, `?limit=`, `?offset=`) |
 | GET | `/api/bosses` | List the bosses |
 | POST | `/api/trials` | Start a trial |
-| GET | `/api/trials/:id` | Get a trial's moves, status and board |
+| GET | `/api/trials/:id` | Get a trial's moves, status, and board |
 | POST | `/api/trials/:id/moves` | Play a move |
 | POST | `/api/trials/:id/concede` | Concede a trial |
 
