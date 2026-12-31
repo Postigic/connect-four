@@ -155,11 +155,9 @@ export const createGame = async (req, res) => {
         } else if (user.preferredBotId !== null) {
             bot = await findBot(user.preferredBotId);
         } else {
-            return res
-                .status(400)
-                .json({
-                    error: "No bot specified, send a botId or set a preferred bot",
-                });
+            return res.status(400).json({
+                error: "No bot specified, send a botId or set a preferred bot",
+            });
         }
 
         const { gameState, ongoingGame, closedGame } = await db.transaction(
@@ -196,7 +194,7 @@ export const createGame = async (req, res) => {
                             moveNumber: 0,
                             column: chooseColumn(
                                 Array(ROWS * COLS).fill(0),
-                                bot.searchDepth,
+                                bot,
                             ),
                         })
                         .returning();
@@ -289,7 +287,7 @@ export const playMove = async (req, res) => {
                 game,
                 gameMoves,
                 board,
-                chooseColumn(board, bot.searchDepth),
+                chooseColumn(board, bot),
                 false,
             );
 

@@ -1,7 +1,7 @@
 export const COLS = 7;
 export const ROWS = 6;
 
-const DIRECTIONS = [
+export const DIRECTIONS = [
     [0, 1],
     [1, 0],
     [1, 1],
