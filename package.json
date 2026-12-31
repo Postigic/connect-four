@@ -1,5 +1,5 @@
 {
-    "name": "connect-four",
+    "name": "the-fourfold-heresy",
     "version": "1.0.0",
     "description": "ST0503 BED CA1 using Express.js, libsql, and Drizzle ORM",
     "type": "module",
