@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "./db/connection.js";
-import { bots } from "./db/schema.js";
+import { bosses } from "./db/schema.js";
 
 export function parseUsername(username) {
     if (
@@ -13,12 +13,12 @@ export function parseUsername(username) {
     return username.toLowerCase();
 }
 
-export async function findBot(id) {
+export async function findBoss(id) {
     if (!Number.isInteger(id)) {
         return undefined;
     }
 
-    const [bot] = await db.select().from(bots).where(eq(bots.id, id));
+    const [boss] = await db.select().from(bosses).where(eq(bosses.id, id));
 
-    return bot;
+    return boss;
 }

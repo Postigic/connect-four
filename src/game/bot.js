@@ -43,7 +43,7 @@ const WINNING_POSITIONS = generateWinningPositions();
 const WIN_SCORE = 100000;
 const PLAYABLE_THREE_SCORE = 20;
 
-function minimax(bot, board, idx, depth, alpha, beta, isMaximising) {
+function minimax(boss, board, idx, depth, alpha, beta, isMaximising) {
     if (checkWin(board, idx)) {
         // weigh by how many moves until win/loss
         return board[idx] === 1 ? -WIN_SCORE + depth : WIN_SCORE - depth;
@@ -53,8 +53,8 @@ function minimax(bot, board, idx, depth, alpha, beta, isMaximising) {
         return 0;
     }
 
-    if (depth === bot.searchDepth) {
-        return evaluatePos(bot, board);
+    if (depth === boss.searchDepth) {
+        return evaluatePos(board);
     }
 
     let bestScore = isMaximising ? -Infinity : Infinity;
@@ -63,7 +63,7 @@ function minimax(bot, board, idx, depth, alpha, beta, isMaximising) {
         if (!isColumnFull(board, col)) {
             const idx = dropPiece(board, col, isMaximising ? 2 : 1);
             const score = minimax(
-                bot,
+                boss,
                 board,
                 idx,
                 depth + 1,
@@ -89,11 +89,11 @@ function minimax(bot, board, idx, depth, alpha, beta, isMaximising) {
     return bestScore;
 }
 
-function evaluatePos(bot, board) {
+function evaluatePos(board) {
     let accScore = 0;
 
     for (const pos of WINNING_POSITIONS) {
-        let botPieces = 0;
+        let bossPieces = 0;
         let userPieces = 0;
         let emptyCell = null;
 
@@ -101,32 +101,32 @@ function evaluatePos(bot, board) {
             if (board[idx] === 1) {
                 userPieces += 1;
             } else if (board[idx] === 2) {
-                botPieces += 1;
+                bossPieces += 1;
             } else {
                 emptyCell = idx;
             }
         }
 
-        if (botPieces !== 0 && userPieces !== 0) {
+        if (bossPieces !== 0 && userPieces !== 0) {
             continue;
         }
 
-        const hasThree = botPieces === 3 || userPieces === 3;
+        const hasThree = bossPieces === 3 || userPieces === 3;
 
         if (hasThree && board[emptyCell + COLS] !== 0) {
             // bottom row cell gives undefined !== 0 -> true, which is intended
             accScore +=
-                botPieces === 3 ? PLAYABLE_THREE_SCORE : -PLAYABLE_THREE_SCORE;
+                bossPieces === 3 ? PLAYABLE_THREE_SCORE : -PLAYABLE_THREE_SCORE;
         } else {
             // without squaring, one line of 3 pieces and three lines of 1 piece score the same
-            accScore += botPieces ** 2 - userPieces ** 2;
+            accScore += bossPieces ** 2 - userPieces ** 2;
         }
     }
 
     return accScore;
 }
 
-export function chooseColumn(bot, board) {
+export function chooseColumn(boss, board) {
     let bestScore = -Infinity;
     let bestCol = null;
 
@@ -134,7 +134,7 @@ export function chooseColumn(bot, board) {
         if (!isColumnFull(board, col)) {
             const idx = dropPiece(board, col, 2);
             const score = minimax(
-                bot,
+                boss,
                 board,
                 idx,
                 1,

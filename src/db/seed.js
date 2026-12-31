@@ -2,14 +2,44 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
-import { bots, users, games, moves } from "./schema.js";
+import { bosses, users, trials, moves } from "./schema.js";
 
-const sampleBots = [
-    { name: "Four Dummies", searchDepth: 1, elo: 800 },
-    { name: "Four Thought", searchDepth: 2, elo: 1000 },
-    { name: "Four Cast", searchDepth: 4, elo: 1200 },
-    { name: "Four Sight", searchDepth: 6, elo: 1400 },
-    { name: "Column Four", searchDepth: 8, elo: 1600 },
+const sampleBosses = [
+    {
+        name: "The Fool",
+        epithet: "He Who Knows Not",
+        motto: "Ignorance Is Bliss.",
+        searchDepth: 1,
+        elo: 800,
+    },
+    {
+        name: "The Witness",
+        epithet: "He Who Sees",
+        motto: "To See Is To Know.",
+        searchDepth: 2,
+        elo: 1000,
+    },
+    {
+        name: "The Logician",
+        epithet: "He Who Reasons",
+        motto: "To Reason Is To Understand.",
+        searchDepth: 4,
+        elo: 1200,
+    },
+    {
+        name: "The Oracle",
+        epithet: "He Who Remembers What Is Yet To Be",
+        motto: "The Future Remembers.",
+        searchDepth: 6,
+        elo: 1400,
+    },
+    {
+        name: "The Omniscient",
+        epithet: "He Who Knows All",
+        motto: "Nothing Left To Wonder.",
+        searchDepth: 8,
+        elo: 1600,
+    },
 ];
 
 const sampleUsers = [
@@ -18,7 +48,7 @@ const sampleUsers = [
         username: "postigic",
         elo: 1235,
         discColour: "red",
-        preferredBotId: 4,
+        preferredBossId: 4,
         createdAt: "2026-12-30T02:19:52.124Z",
     },
     {
@@ -26,16 +56,16 @@ const sampleUsers = [
         username: "lostigic",
         elo: 1142,
         discColour: "yellow",
-        preferredBotId: 1,
+        preferredBossId: 1,
         createdAt: "2026-12-30T02:30:32.431Z",
     },
 ];
 
-const sampleGames = [
+const sampleTrials = [
     {
         id: 1,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        botId: 5,
+        bossId: 5,
         userMovesFirst: false,
         status: "won",
         eloChange: 29,
@@ -45,7 +75,7 @@ const sampleGames = [
     {
         id: 2,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        botId: 1,
+        bossId: 1,
         userMovesFirst: false,
         status: "lost",
         eloChange: -29,
@@ -55,7 +85,7 @@ const sampleGames = [
     {
         id: 3,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        botId: 3,
+        bossId: 3,
         userMovesFirst: true,
         status: "lost",
         eloChange: -15,
@@ -65,7 +95,7 @@ const sampleGames = [
     {
         id: 4,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        botId: 3,
+        bossId: 3,
         userMovesFirst: false,
         status: "abandoned",
         eloChange: -14,
@@ -75,7 +105,7 @@ const sampleGames = [
     {
         id: 5,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        botId: 4,
+        bossId: 4,
         userMovesFirst: false,
         status: "ongoing",
         eloChange: null,
@@ -85,7 +115,7 @@ const sampleGames = [
     {
         id: 6,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        botId: 3,
+        bossId: 3,
         userMovesFirst: true,
         status: "lost",
         eloChange: -17,
@@ -95,7 +125,7 @@ const sampleGames = [
     {
         id: 7,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        botId: 3,
+        bossId: 3,
         userMovesFirst: false,
         status: "draw",
         eloChange: -1,
@@ -105,7 +135,7 @@ const sampleGames = [
     {
         id: 8,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        botId: 4,
+        bossId: 4,
         userMovesFirst: true,
         status: "won",
         eloChange: 24,
@@ -114,8 +144,8 @@ const sampleGames = [
     },
 ];
 
-// columns played in each game, in move order, key is game id
-const columnsByGame = {
+// columns played in each trial, in move order, key is trial id
+const columnsByTrial = {
     1: [5, 0, 3, 0, 3, 0, 5, 0],
     2: [
         1, 0, 6, 1, 4, 0, 2, 5, 4, 1, 6, 5, 1, 1, 2, 1, 5, 5, 6, 5, 0, 5, 4, 0,
@@ -132,23 +162,24 @@ const columnsByGame = {
     8: [3, 4, 4, 6, 4, 5, 0, 3, 6, 4, 5, 1, 3, 2, 3, 3, 0, 2, 2, 1, 1],
 };
 
-const sampleMoves = Object.entries(columnsByGame).flatMap(([gameId, columns]) =>
-    columns.map((column, moveNumber) => ({
-        gameId: Number(gameId),
-        moveNumber,
-        column,
-    })),
+const sampleMoves = Object.entries(columnsByTrial).flatMap(
+    ([trialId, columns]) =>
+        columns.map((column, moveNumber) => ({
+            trialId: Number(trialId),
+            moveNumber,
+            column,
+        })),
 );
 
 export const seed = async (db) => {
-    await db.insert(bots).values(sampleBots);
-    console.log(`Inserted ${sampleBots.length} bots`);
+    await db.insert(bosses).values(sampleBosses);
+    console.log(`Inserted ${sampleBosses.length} bosses`);
 
     await db.insert(users).values(sampleUsers);
     console.log(`Inserted ${sampleUsers.length} users`);
 
-    await db.insert(games).values(sampleGames);
-    console.log(`Inserted ${sampleGames.length} games`);
+    await db.insert(trials).values(sampleTrials);
+    console.log(`Inserted ${sampleTrials.length} trials`);
 
     await db.insert(moves).values(sampleMoves);
     console.log(`Inserted ${sampleMoves.length} moves`);

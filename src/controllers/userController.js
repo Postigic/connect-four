@@ -1,17 +1,17 @@
 import { eq, and, desc } from "drizzle-orm";
 import { db } from "../db/connection.js";
-import { DISC_COLOURS, GAME_STATUSES, users, games } from "../db/schema.js";
-import { parseUsername, findBot } from "../validation.js";
+import { DISC_COLOURS, TRIAL_STATUSES, users, trials } from "../db/schema.js";
+import { parseUsername, findBoss } from "../validation.js";
 
-const DEFAULT_GAME_LIMIT = 20;
-const MAX_GAME_LIMIT = 100;
+const DEFAULT_TRIAL_LIMIT = 20;
+const MAX_TRIAL_LIMIT = 100;
 
 const userColumns = {
     id: users.id,
     username: users.username,
     elo: users.elo,
     discColour: users.discColour,
-    preferredBotId: users.preferredBotId,
+    preferredBossId: users.preferredBossId,
     createdAt: users.createdAt,
 };
 
@@ -40,7 +40,7 @@ export const createUser = async (req, res) => {
         const username = parseUsername(req.body.username);
 
         if (!username) {
-            res.status(400).json({
+            return res.status(400).json({
                 error: "Invalid username (3-20 characters, only using letters, digits, and underscores)",
             });
         }
@@ -68,13 +68,13 @@ export const createUser = async (req, res) => {
 export const patchUser = async (req, res) => {
     try {
         const userId = req.params.id;
-        const { username, discColour, preferredBotId } = req.body;
+        const { username, discColour, preferredBossId } = req.body;
         const parsedUsername = parseUsername(username);
 
         if (
             username === undefined &&
             discColour === undefined &&
-            preferredBotId === undefined
+            preferredBossId === undefined
         ) {
             return res
                 .status(400)
@@ -86,22 +86,26 @@ export const patchUser = async (req, res) => {
         }
 
         if (discColour !== undefined && !DISC_COLOURS.includes(discColour)) {
-            return res.status(400).json({ error: "Invalid discColour" });
+            return res.status(400).json({
+                error: `Invalid discColour, must be one of: ${DISC_COLOURS.join(", ")}`,
+            });
         }
 
-        if (preferredBotId !== undefined && preferredBotId !== null) {
-            const bot = await findBot(preferredBotId);
+        if (preferredBossId !== undefined && preferredBossId !== null) {
+            const boss = await findBoss(preferredBossId);
 
-            if (!bot) {
+            if (!boss) {
                 return res
                     .status(400)
-                    .json({ error: "Invalid preferredBotId" });
+                    .json({
+                        error: "Invalid preferredBossId, see GET /api/bosses for the available bosses",
+                    });
             }
         }
 
         const [user] = await db
             .update(users)
-            .set({ username: parsedUsername, discColour, preferredBotId })
+            .set({ username: parsedUsername, discColour, preferredBossId })
             .where(eq(users.id, userId))
             .returning(userColumns);
 
@@ -144,22 +148,22 @@ export const deleteUser = async (req, res) => {
     }
 };
 
-export const getUserGames = async (req, res) => {
+export const getUserTrials = async (req, res) => {
     try {
         const userId = req.params.id;
         const status = req.query.status;
-        const limit = Number(req.query.limit ?? DEFAULT_GAME_LIMIT);
+        const limit = Number(req.query.limit ?? DEFAULT_TRIAL_LIMIT);
         const offset = Number(req.query.offset ?? 0);
 
-        if (status !== undefined && !GAME_STATUSES.includes(status)) {
+        if (status !== undefined && !TRIAL_STATUSES.includes(status)) {
             return res.status(400).json({
-                error: `Invalid status, must be one of: ${GAME_STATUSES.join(", ")}`,
+                error: `Invalid status, must be one of: ${TRIAL_STATUSES.join(", ")}`,
             });
         }
 
-        if (!Number.isInteger(limit) || limit < 1 || limit > MAX_GAME_LIMIT) {
+        if (!Number.isInteger(limit) || limit < 1 || limit > MAX_TRIAL_LIMIT) {
             return res.status(400).json({
-                error: `Invalid limit, must be an integer from 1 to ${MAX_GAME_LIMIT}`,
+                error: `Invalid limit, must be an integer from 1 to ${MAX_TRIAL_LIMIT}`,
             });
         }
 
@@ -178,20 +182,20 @@ export const getUserGames = async (req, res) => {
             return res.status(404).json({ error: "User not found" });
         }
 
-        const userGames = await db
+        const userTrials = await db
             .select()
-            .from(games)
+            .from(trials)
             .where(
                 and(
-                    eq(games.userId, userId),
-                    status ? eq(games.status, status) : undefined,
+                    eq(trials.userId, userId),
+                    status ? eq(trials.status, status) : undefined,
                 ),
             )
-            .orderBy(desc(games.startedAt))
+            .orderBy(desc(trials.startedAt))
             .limit(limit)
             .offset(offset);
 
-        res.status(200).json(userGames);
+        res.status(200).json(userTrials);
     } catch (error) {
         console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });

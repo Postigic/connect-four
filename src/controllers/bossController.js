@@ -1,11 +1,11 @@
 import { db } from "../db/connection.js";
-import { bots } from "../db/schema.js";
+import { bosses } from "../db/schema.js";
 
-export const getAllBots = async (req, res) => {
+export const getAllBosses = async (req, res) => {
     try {
-        const allBots = await db.select().from(bots).orderBy(bots.elo);
+        const allBosses = await db.select().from(bosses).orderBy(bosses.elo);
 
-        res.status(200).json(allBots);
+        res.status(200).json(allBosses);
     } catch (error) {
         console.error(`${req.method} ${req.originalUrl}`, error);
         res.status(500).json({ error: "Internal server error" });

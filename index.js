@@ -1,16 +1,16 @@
 import express from "express";
-import botRoutes from "./src/routes/botRoutes.js";
+import bossRoutes from "./src/routes/bossRoutes.js";
 import userRoutes from "./src/routes/userRoutes.js";
-import gameRoutes from "./src/routes/gameRoutes.js";
+import trialRoutes from "./src/routes/trialRoutes.js";
 
 const app = express();
 const PORT = 3000;
 
 app.use(express.json());
 
-app.use(botRoutes);
+app.use(bossRoutes);
 app.use(userRoutes);
-app.use(gameRoutes);
+app.use(trialRoutes);
 
 const server = app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
