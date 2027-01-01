@@ -29,7 +29,7 @@ function getJudgeLine(judge, status) {
         draw: judge.drawLine,
     };
 
-    return lines[status] ?? null;
+    return lines[status];
 }
 
 function logTrialEnd(trial) {
@@ -161,11 +161,9 @@ export const createTrial = async (req, res) => {
             judge = await findJudge(judgeId);
 
             if (!judge) {
-                return res
-                    .status(400)
-                    .json({
-                        error: "Judge not found, see GET /api/judges for the available judges",
-                    });
+                return res.status(400).json({
+                    error: "Judge not found, see GET /api/judges for the available judges",
+                });
             }
         } else if (user.preferredJudgeId !== null) {
             judge = await findJudge(user.preferredJudgeId);
