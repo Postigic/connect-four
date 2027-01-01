@@ -90,7 +90,7 @@ The seed creates the five judges, two users, and eight trials, covering every tr
 - Columns are numbered 0 to 6, from left to right.
 - The server picks who moves first at random. If the judge goes first, its opening move is already in the response.
 - The judge replies in the same response as the user's move.
-- A trial's status is from the user's point of view: `ongoing`, `won`, `lost`, `draw` or `abandoned`.
+- A trial's status is from the user's point of view: `ongoing`, `won`, `lost`, `draw`, or `abandoned`.
 - A user can only have one ongoing trial. Starting another closes the old one, which is marked `abandoned` and counts as a loss.
 - Conceding also counts as a loss.
 - If the user has not moved yet, conceding or starting another trial deletes the old one with no change in Elo. This means a user can restart until they get the first move, which is an accepted consequence.
@@ -106,7 +106,7 @@ The seed creates the five judges, two users, and eight trials, covering every tr
 
 - Each judge's strength is how many moves ahead it searches: 1, 2, 4, 6 or 8.
 - Judges are deterministic, so they always play the same move in the same position.
-- A judge speaks through `judgeLine`, in the responses to starting a trial, playing a move and conceding. It holds a greeting when the trial starts, a closing line when it ends, and `null` in between.
+- A judge speaks through `judgeLine`, in the responses to starting a trial, playing a move, and conceding. It holds a greeting when the trial starts, a closing line when it ends, and `null` in between.
 - Conceding has its own line, separate from the judge's victory line, because the judge has not connected four. If the trial is deleted instead (the user never moved), the response is an empty 204, so there is no line.
 - `GET /api/judges` leaves out the dialogue, so it is only revealed during a trial.
 - The search runs on the server's only thread, so other requests wait while a judge is thinking. This is usually well under a second, but the Omniscient can occasionally take a few seconds.
