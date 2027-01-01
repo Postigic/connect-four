@@ -43,7 +43,7 @@ const WINNING_POSITIONS = generateWinningPositions();
 const WIN_SCORE = 100000;
 const PLAYABLE_THREE_SCORE = 20;
 
-function minimax(boss, board, idx, depth, alpha, beta, isMaximising) {
+function minimax(judge, board, idx, depth, alpha, beta, isMaximising) {
     if (checkWin(board, idx)) {
         // weigh by how many moves until win/loss
         return board[idx] === 1 ? -WIN_SCORE + depth : WIN_SCORE - depth;
@@ -53,7 +53,7 @@ function minimax(boss, board, idx, depth, alpha, beta, isMaximising) {
         return 0;
     }
 
-    if (depth === boss.searchDepth) {
+    if (depth === judge.searchDepth) {
         return evaluatePos(board);
     }
 
@@ -63,7 +63,7 @@ function minimax(boss, board, idx, depth, alpha, beta, isMaximising) {
         if (!isColumnFull(board, col)) {
             const idx = dropPiece(board, col, isMaximising ? 2 : 1);
             const score = minimax(
-                boss,
+                judge,
                 board,
                 idx,
                 depth + 1,
@@ -93,7 +93,7 @@ function evaluatePos(board) {
     let accScore = 0;
 
     for (const pos of WINNING_POSITIONS) {
-        let bossPieces = 0;
+        let judgePieces = 0;
         let userPieces = 0;
         let emptyCell = null;
 
@@ -101,32 +101,32 @@ function evaluatePos(board) {
             if (board[idx] === 1) {
                 userPieces += 1;
             } else if (board[idx] === 2) {
-                bossPieces += 1;
+                judgePieces += 1;
             } else {
                 emptyCell = idx;
             }
         }
 
-        if (bossPieces !== 0 && userPieces !== 0) {
+        if (judgePieces !== 0 && userPieces !== 0) {
             continue;
         }
 
-        const hasThree = bossPieces === 3 || userPieces === 3;
+        const hasThree = judgePieces === 3 || userPieces === 3;
 
         if (hasThree && board[emptyCell + COLS] !== 0) {
             // bottom row cell gives undefined !== 0 -> true, which is intended
             accScore +=
-                bossPieces === 3 ? PLAYABLE_THREE_SCORE : -PLAYABLE_THREE_SCORE;
+                judgePieces === 3 ? PLAYABLE_THREE_SCORE : -PLAYABLE_THREE_SCORE;
         } else {
             // without squaring, one line of 3 pieces and three lines of 1 piece score the same
-            accScore += bossPieces ** 2 - userPieces ** 2;
+            accScore += judgePieces ** 2 - userPieces ** 2;
         }
     }
 
     return accScore;
 }
 
-export function chooseColumn(boss, board) {
+export function chooseColumn(judge, board) {
     let bestScore = -Infinity;
     let bestCol = null;
 
@@ -134,7 +134,7 @@ export function chooseColumn(boss, board) {
         if (!isColumnFull(board, col)) {
             const idx = dropPiece(board, col, 2);
             const score = minimax(
-                boss,
+                judge,
                 board,
                 idx,
                 1,

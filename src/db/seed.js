@@ -2,13 +2,18 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
-import { bosses, users, trials, moves } from "./schema.js";
+import { judges, users, trials, moves } from "./schema.js";
 
-const sampleBosses = [
+const sampleJudges = [
     {
         name: "The Fool",
         epithet: "He Who Knows Not",
         motto: "Ignorance Is Bliss.",
+        greeting: "Oh, a visitor! Do you want to play?",
+        victoryLine: "Four! Is that good?",
+        defeatLine: "Oh! Were you playing, too?",
+        drawLine: "We filled it all up! How pretty.",
+        concedeLine: "Oh, you stopped! Isn't it nice?",
         searchDepth: 1,
         elo: 900,
     },
@@ -16,6 +21,11 @@ const sampleBosses = [
         name: "The Witness",
         epithet: "He Who Sees",
         motto: "To See Is To Know.",
+        greeting: "I see you.",
+        victoryLine: "I see four. They are mine.",
+        defeatLine: "I saw it. I saw all of it.",
+        drawLine: "I see no space left.",
+        concedeLine: "I see you stop.",
         searchDepth: 2,
         elo: 1150,
     },
@@ -23,6 +33,11 @@ const sampleBosses = [
         name: "The Logician",
         epithet: "He Who Reasons",
         motto: "To Reason Is To Understand.",
+        greeting: "State your premise.",
+        victoryLine: "Therefore.",
+        defeatLine: "The reasoning was sound.",
+        drawLine: "Undecidable.",
+        concedeLine: "You assume the conclusion.",
         searchDepth: 4,
         elo: 1200,
     },
@@ -30,6 +45,11 @@ const sampleBosses = [
         name: "The Oracle",
         epithet: "He Who Remembers What Is Yet To Be",
         motto: "The Future Remembers.",
+        greeting: "You have already made your last move.",
+        victoryLine: "It was already over.",
+        defeatLine: "As I remembered.",
+        drawLine: "This, too, was remembered.",
+        concedeLine: "You had already stopped.",
         searchDepth: 6,
         elo: 1250,
     },
@@ -37,6 +57,11 @@ const sampleBosses = [
         name: "The Omniscient",
         epithet: "He Who Knows All",
         motto: "Nothing Left To Wonder.",
+        greeting: "There is nothing left to wonder.",
+        victoryLine: "This was known.",
+        defeatLine: "This changes nothing.",
+        drawLine: "Nothing remains.",
+        concedeLine: "There was nothing to find.",
         searchDepth: 8,
         elo: 1300,
     },
@@ -48,7 +73,7 @@ const sampleUsers = [
         username: "postigic",
         elo: 1221,
         discColour: "red",
-        preferredBossId: 4,
+        preferredJudgeId: 4,
         createdAt: "2026-12-30T02:19:52.124Z",
     },
     {
@@ -56,7 +81,7 @@ const sampleUsers = [
         username: "lostigic",
         elo: 1144,
         discColour: "yellow",
-        preferredBossId: 1,
+        preferredJudgeId: 1,
         createdAt: "2026-12-30T02:30:32.431Z",
     },
 ];
@@ -65,7 +90,7 @@ const sampleTrials = [
     {
         id: 1,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        bossId: 5,
+        judgeId: 5,
         userMovesFirst: false,
         status: "won",
         eloChange: 20,
@@ -75,7 +100,7 @@ const sampleTrials = [
     {
         id: 2,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        bossId: 1,
+        judgeId: 1,
         userMovesFirst: false,
         status: "lost",
         eloChange: -27,
@@ -85,7 +110,7 @@ const sampleTrials = [
     {
         id: 3,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        bossId: 3,
+        judgeId: 3,
         userMovesFirst: true,
         status: "lost",
         eloChange: -15,
@@ -95,7 +120,7 @@ const sampleTrials = [
     {
         id: 4,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        bossId: 3,
+        judgeId: 3,
         userMovesFirst: false,
         status: "abandoned",
         eloChange: -14,
@@ -105,7 +130,7 @@ const sampleTrials = [
     {
         id: 5,
         userId: "f6a7abef-81e5-4dc4-acd8-4521f606f984",
-        bossId: 4,
+        judgeId: 4,
         userMovesFirst: false,
         status: "ongoing",
         eloChange: null,
@@ -115,7 +140,7 @@ const sampleTrials = [
     {
         id: 6,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        bossId: 3,
+        judgeId: 3,
         userMovesFirst: true,
         status: "lost",
         eloChange: -17,
@@ -125,7 +150,7 @@ const sampleTrials = [
     {
         id: 7,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        bossId: 3,
+        judgeId: 3,
         userMovesFirst: false,
         status: "draw",
         eloChange: 0,
@@ -135,7 +160,7 @@ const sampleTrials = [
     {
         id: 8,
         userId: "8970c05a-9c8f-41d9-9a9d-9e6e6c5fc8ee",
-        bossId: 4,
+        judgeId: 4,
         userMovesFirst: true,
         status: "won",
         eloChange: 18,
@@ -172,8 +197,8 @@ const sampleMoves = Object.entries(columnsByTrial).flatMap(
 );
 
 export const seed = async (db) => {
-    await db.insert(bosses).values(sampleBosses);
-    console.log(`Inserted ${sampleBosses.length} bosses`);
+    await db.insert(judges).values(sampleJudges);
+    console.log(`Inserted ${sampleJudges.length} judges`);
 
     await db.insert(users).values(sampleUsers);
     console.log(`Inserted ${sampleUsers.length} users`);

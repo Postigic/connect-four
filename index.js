@@ -1,5 +1,5 @@
 import express from "express";
-import bossRoutes from "./src/routes/bossRoutes.js";
+import judgeRoutes from "./src/routes/judgeRoutes.js";
 import userRoutes from "./src/routes/userRoutes.js";
 import trialRoutes from "./src/routes/trialRoutes.js";
 
@@ -8,7 +8,7 @@ const PORT = 3000;
 
 app.use(express.json());
 
-app.use(bossRoutes);
+app.use(judgeRoutes);
 app.use(userRoutes);
 app.use(trialRoutes);
 

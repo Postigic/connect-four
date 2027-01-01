@@ -1,7 +1,7 @@
 import { eq, and, desc } from "drizzle-orm";
 import { db } from "../db/connection.js";
 import { DISC_COLOURS, TRIAL_STATUSES, users, trials } from "../db/schema.js";
-import { parseUsername, findBoss } from "../validation.js";
+import { parseUsername, findJudge } from "../validation.js";
 
 const DEFAULT_TRIAL_LIMIT = 20;
 const MAX_TRIAL_LIMIT = 100;
@@ -11,7 +11,7 @@ const userColumns = {
     username: users.username,
     elo: users.elo,
     discColour: users.discColour,
-    preferredBossId: users.preferredBossId,
+    preferredJudgeId: users.preferredJudgeId,
     createdAt: users.createdAt,
 };
 
@@ -68,13 +68,13 @@ export const createUser = async (req, res) => {
 export const patchUser = async (req, res) => {
     try {
         const userId = req.params.id;
-        const { username, discColour, preferredBossId } = req.body;
+        const { username, discColour, preferredJudgeId } = req.body;
         const parsedUsername = parseUsername(username);
 
         if (
             username === undefined &&
             discColour === undefined &&
-            preferredBossId === undefined
+            preferredJudgeId === undefined
         ) {
             return res
                 .status(400)
@@ -91,21 +91,21 @@ export const patchUser = async (req, res) => {
             });
         }
 
-        if (preferredBossId !== undefined && preferredBossId !== null) {
-            const boss = await findBoss(preferredBossId);
+        if (preferredJudgeId !== undefined && preferredJudgeId !== null) {
+            const judge = await findJudge(preferredJudgeId);
 
-            if (!boss) {
+            if (!judge) {
                 return res
                     .status(400)
                     .json({
-                        error: "Invalid preferredBossId, see GET /api/bosses for the available bosses",
+                        error: "Invalid preferredJudgeId, see GET /api/judges for the available judges",
                     });
             }
         }
 
         const [user] = await db
             .update(users)
-            .set({ username: parsedUsername, discColour, preferredBossId })
+            .set({ username: parsedUsername, discColour, preferredJudgeId })
             .where(eq(users.id, userId))
             .returning(userColumns);
 

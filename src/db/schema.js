@@ -10,11 +10,16 @@ export const STARTING_ELO = 1200;
 export const DISC_COLOURS = ["red", "yellow"];
 export const TRIAL_STATUSES = ["ongoing", "won", "lost", "draw", "abandoned"];
 
-export const bosses = sqliteTable("bosses", {
+export const judges = sqliteTable("judges", {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull().unique(),
     epithet: text("epithet").notNull(),
     motto: text("motto").notNull(),
+    greeting: text("greeting").notNull(),
+    victoryLine: text("victory_line").notNull(),
+    defeatLine: text("defeat_line").notNull(),
+    drawLine: text("draw_line").notNull(),
+    concedeLine: text("concede_line").notNull(),
     searchDepth: integer("search_depth").notNull(),
     elo: integer("elo").notNull(),
 });
@@ -27,7 +32,7 @@ export const users = sqliteTable("users", {
     password: text("password"), // add .notNull() when adding auth
     elo: integer("elo").notNull().default(STARTING_ELO),
     discColour: text("disc_colour").notNull().default("red"),
-    preferredBossId: integer("preferred_boss_id").references(() => bosses.id, {
+    preferredJudgeId: integer("preferred_judge_id").references(() => judges.id, {
         onDelete: "set null",
     }),
     createdAt: text("created_at")
@@ -42,9 +47,9 @@ export const trials = sqliteTable(
         userId: text("user_id")
             .notNull()
             .references(() => users.id, { onDelete: "cascade" }),
-        bossId: integer("boss_id")
+        judgeId: integer("judge_id")
             .notNull()
-            .references(() => bosses.id),
+            .references(() => judges.id),
         userMovesFirst: integer("user_moves_first", {
             mode: "boolean",
         }).notNull(),

@@ -1,6 +1,6 @@
 import { sql, eq, and } from "drizzle-orm";
 import { db } from "../db/connection.js";
-import { bosses, users, trials, moves } from "../db/schema.js";
+import { judges, users, trials, moves } from "../db/schema.js";
 import {
     ROWS,
     COLS,
@@ -11,7 +11,7 @@ import {
 } from "../game/board.js";
 import { chooseColumn } from "../game/bot.js";
 import { calculateEloChange } from "../game/elo.js";
-import { findBoss } from "../validation.js";
+import { findJudge } from "../validation.js";
 
 function buildTrialState(trial, trialMoves) {
     return {
@@ -19,6 +19,17 @@ function buildTrialState(trial, trialMoves) {
         moves: trialMoves,
         board: replayBoard(trialMoves, trial.userMovesFirst),
     };
+}
+
+// status is from the user's side, so the judge speaks as the loser when it is "won"
+function getJudgeLine(judge, status) {
+    const lines = {
+        won: judge.defeatLine,
+        lost: judge.victoryLine,
+        draw: judge.drawLine,
+    };
+
+    return lines[status] ?? null;
 }
 
 function logTrialEnd(trial) {
@@ -62,12 +73,12 @@ async function endTrial(tx, trial, status) {
         .from(users)
         .where(eq(users.id, trial.userId));
 
-    const [trialBoss] = await tx
+    const [trialJudge] = await tx
         .select()
-        .from(bosses)
-        .where(eq(bosses.id, trial.bossId));
+        .from(judges)
+        .where(eq(judges.id, trial.judgeId));
 
-    const eloChange = calculateEloChange(trialUser.elo, trialBoss.elo, status);
+    const eloChange = calculateEloChange(trialUser.elo, trialJudge.elo, status);
 
     const [updatedTrial] = await tx
         .update(trials)
@@ -129,7 +140,7 @@ export const getTrialById = async (req, res) => {
 
 export const createTrial = async (req, res) => {
     try {
-        const { userId, bossId } = req.body;
+        const { userId, judgeId } = req.body;
 
         if (typeof userId !== "string") {
             return res.status(400).json({ error: "Invalid user ID" });
@@ -144,23 +155,23 @@ export const createTrial = async (req, res) => {
             return res.status(400).json({ error: "User not found" });
         }
 
-        let boss;
+        let judge;
 
-        if (bossId !== undefined) {
-            boss = await findBoss(bossId);
+        if (judgeId !== undefined) {
+            judge = await findJudge(judgeId);
 
-            if (!boss) {
+            if (!judge) {
                 return res
                     .status(400)
                     .json({
-                        error: "Boss not found, see GET /api/bosses for the available bosses",
+                        error: "Judge not found, see GET /api/judges for the available judges",
                     });
             }
-        } else if (user.preferredBossId !== null) {
-            boss = await findBoss(user.preferredBossId);
+        } else if (user.preferredJudgeId !== null) {
+            judge = await findJudge(user.preferredJudgeId);
         } else {
             return res.status(400).json({
-                error: "No boss specified, send a bossId or set a preferred boss",
+                error: "No judge specified, send a judgeId or set a preferred judge",
             });
         }
 
@@ -189,19 +200,19 @@ export const createTrial = async (req, res) => {
                 const userMovesFirst = Math.random() < 0.5;
                 const [newTrial] = await tx
                     .insert(trials)
-                    .values({ userId, bossId: boss.id, userMovesFirst })
+                    .values({ userId, judgeId: judge.id, userMovesFirst })
                     .returning();
 
-                let bossMove = [];
+                let judgeMove = [];
 
                 if (!userMovesFirst) {
-                    bossMove = await tx
+                    judgeMove = await tx
                         .insert(moves)
                         .values({
                             trialId: newTrial.id,
                             moveNumber: 0,
                             column: chooseColumn(
-                                boss,
+                                judge,
                                 Array(ROWS * COLS).fill(0),
                             ),
                         })
@@ -209,7 +220,10 @@ export const createTrial = async (req, res) => {
                 }
 
                 return {
-                    trialState: buildTrialState(newTrial, bossMove),
+                    trialState: {
+                        ...buildTrialState(newTrial, judgeMove),
+                        judgeLine: judge.greeting,
+                    },
                     ongoingTrial,
                     closedTrial,
                 };
@@ -268,6 +282,11 @@ export const playMove = async (req, res) => {
                 };
             }
 
+            const [judge] = await tx
+                .select()
+                .from(judges)
+                .where(eq(judges.id, trial.judgeId));
+
             const statusAfterUser = await processMove(
                 tx,
                 trial,
@@ -281,35 +300,43 @@ export const playMove = async (req, res) => {
                 const updatedTrial = await endTrial(tx, trial, statusAfterUser);
                 return {
                     code: 200,
-                    body: buildTrialState(updatedTrial, trialMoves),
+                    body: {
+                        ...buildTrialState(updatedTrial, trialMoves),
+                        judgeLine: getJudgeLine(judge, statusAfterUser),
+                    },
                 };
             }
 
-            const [boss] = await tx
-                .select()
-                .from(bosses)
-                .where(eq(bosses.id, trial.bossId));
-
-            const statusAfterBoss = await processMove(
+            const statusAfterJudge = await processMove(
                 tx,
                 trial,
                 trialMoves,
                 board,
-                chooseColumn(boss, board),
+                chooseColumn(judge, board),
                 false,
             );
 
-            if (statusAfterBoss !== "ongoing") {
-                const updatedTrial = await endTrial(tx, trial, statusAfterBoss);
+            if (statusAfterJudge !== "ongoing") {
+                const updatedTrial = await endTrial(
+                    tx,
+                    trial,
+                    statusAfterJudge,
+                );
                 return {
                     code: 200,
-                    body: buildTrialState(updatedTrial, trialMoves),
+                    body: {
+                        ...buildTrialState(updatedTrial, trialMoves),
+                        judgeLine: getJudgeLine(judge, statusAfterJudge),
+                    },
                 };
             }
 
             return {
                 code: 200,
-                body: buildTrialState(trial, trialMoves),
+                body: {
+                    ...buildTrialState(trial, trialMoves),
+                    judgeLine: null,
+                },
             };
         });
 
@@ -354,9 +381,17 @@ export const concedeTrial = async (req, res) => {
                 .where(eq(moves.trialId, updatedTrial.id))
                 .orderBy(moves.moveNumber);
 
+            const [judge] = await tx
+                .select()
+                .from(judges)
+                .where(eq(judges.id, updatedTrial.judgeId));
+
             return {
                 code: 200,
-                body: buildTrialState(updatedTrial, trialMoves),
+                body: {
+                    ...buildTrialState(updatedTrial, trialMoves),
+                    judgeLine: judge.concedeLine,
+                },
             };
         });
 
